@@ -25,7 +25,7 @@
       name: "Fish Food — 200g",
       grams: 200,
       price: 20,
-      description: "200g bag · one full meal tops the bar at 24g · ~8 feedings",
+      description: "200g bag · tops each fish up to 24g · only uses what the bar needs",
     },
     {
       id: "feed_500",
@@ -33,7 +33,7 @@
       name: "Fish Food — 500g",
       grams: 500,
       price: 45,
-      description: "500g bag · one full meal tops the bar at 24g · ~20 feedings",
+      description: "500g bag · tops each fish up to 24g · only uses what the bar needs",
     },
   ];
 
@@ -412,9 +412,10 @@
     return roundHundredth(Math.max(0, FOOD_FULL_G - projectedFoodGrams(fish, at)));
   }
 
-  /** One feeding always uses a full 24g meal from bags and refills the bar. */
-  function mealCostGrams() {
-    return FOOD_FULL_G;
+  /** Grams needed to top this fish's bar up to 24g (partial top-ups allowed). */
+  function mealCostGrams(fish, at = nowMs()) {
+    if (!fish) return FOOD_FULL_G;
+    return gramsToFill(fish, at);
   }
 
   function feed(fish, inventory, at = nowMs()) {
@@ -429,7 +430,8 @@
       };
     }
 
-    if (gramsToFill(cared, at) <= 0) {
+    const meal = gramsToFill(cared, at);
+    if (meal <= 0) {
       return {
         ok: false,
         fish: cared,
@@ -439,7 +441,6 @@
       };
     }
 
-    const meal = mealCostGrams();
     const used = consumeFeedGrams(inventory, meal);
     if (!used.ok) {
       return {

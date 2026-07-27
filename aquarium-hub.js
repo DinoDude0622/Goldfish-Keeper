@@ -258,17 +258,16 @@
 
     const cared = Care.ensureCareFields(fish, now);
     const need = Care.gramsToFill(cared, now);
-    const meal = Care.mealCostGrams();
     const stock = Care.totalFeedGrams(state.inventory);
-    const canFeed = inTank && need > 0 && stock + 1e-9 >= meal;
+    const canFeed = inTank && need > 0 && stock + 1e-9 >= need;
     const value = resaleValue(cared, now);
     const paid = Number(cared.paidPrice ?? cared.price) || 0;
 
     let feedLabel = "Feed";
     if (!inTank) feedLabel = "Can't Feed";
     else if (need <= 0) feedLabel = "Full";
-    else if (stock < meal) feedLabel = `Need ${meal}g`;
-    else feedLabel = `Feed (−${meal}g)`;
+    else if (stock < need) feedLabel = `Need ${need}g`;
+    else feedLabel = `Feed (−${need}g)`;
 
     article.innerHTML = `
       ${window.GKS_FishSketch.portraitHtml(cared)}
