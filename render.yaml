@@ -1,0 +1,22 @@
+# https://render.com blueprint — one-click style deploy from this repo
+services:
+  - type: web
+    name: goldfish-keeper-simulator
+    runtime: node
+    plan: starter
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: SITE_DOMAIN
+        value: goldfishkeepersimulator.com
+      - key: DATA_DIR
+        value: /var/data
+      - key: HOST
+        value: 0.0.0.0
+    disk:
+      name: gks-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,0 +1,14 @@
+{
+  "name": "goldfish-keeper-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Goldfish Keeper Simulator",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "map-domain": "powershell -ExecutionPolicy Bypass -File scripts/map-local-domain.ps1"
+  }
+}

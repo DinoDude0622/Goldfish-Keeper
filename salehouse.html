@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goldfish Keeper Simulator — Sale House</title>
+  <link rel="canonical" href="https://goldfishkeepersimulator.com/salehouse.html" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=19" />
+</head>
+<body>
+  <div class="world-clock" id="world-clock-bar" aria-live="polite">
+    <span class="world-clock-label">Server Time</span>
+    <time class="world-clock-value" id="world-clock" data-server-clock datetime="">00:00:00</time>
+    <span class="world-clock-zone">24h UTC</span>
+  </div>
+
+  <div class="auth-screen" id="auth-screen">
+    <div class="auth-panel">
+      <p class="brand-mark auth-brand">Goldfish Keeper Simulator</p>
+      <p class="auth-clock-line">Server time <strong id="auth-clock" data-server-clock>00:00:00</strong> <span>UTC</span></p>
+      <p class="auth-lead">Sign in to buy and sell with other keepers.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-login" data-mode="login">Sign In</button>
+        <button type="button" class="auth-tab" id="tab-register" data-mode="register">Register</button>
+      </div>
+
+      <form class="auth-form" id="auth-form">
+        <label class="auth-field">
+          <span>Username</span>
+          <input id="auth-username" name="username" autocomplete="username" maxlength="20" required />
+        </label>
+        <label class="auth-field">
+          <span>Password</span>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="72" required />
+        </label>
+        <p class="auth-error" id="auth-error" hidden></p>
+        <button type="submit" class="action auth-submit" id="auth-submit">Sign In</button>
+      </form>
+      <p class="auth-hint">Usernames: 4–20 letters, numbers, or _ · Passwords: 5+ letters and numbers</p>
+    </div>
+  </div>
+
+  <div class="app hidden" id="game-app">
+    <header class="brand">
+      <p class="brand-mark">Goldfish Keeper Simulator</p>
+      <nav class="site-nav" aria-label="Main">
+        <a class="site-nav-link" href="index.html">Marketplace</a>
+        <a class="site-nav-link" href="aquarium.html">Aquarium Hub</a>
+        <a class="site-nav-link" href="breeding.html">Breeding</a>
+        <a class="site-nav-link active" href="salehouse.html">Sale House</a>
+      </nav>
+      <p class="tagline">Player &amp; AI listings · auctions &amp; Buy It Now · hatched fish in escrow.</p>
+      <div class="top-bar">
+        <div class="wallet-bar" aria-live="polite">
+          <span class="wallet-label">Wallet</span>
+          <span class="wallet-amount" id="wallet">$500</span>
+        </div>
+        <div class="account-bar">
+          <span class="account-name" id="account-name"></span>
+          <button type="button" class="action action-quiet" id="btn-logout">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <p class="section-sub death-note" id="sale-note" hidden></p>
+
+    <div class="market-tabs sale-tabs" role="tablist">
+      <button type="button" class="market-tab active" id="tab-browse" data-tab="browse">Browse</button>
+      <button type="button" class="market-tab" id="tab-sell" data-tab="sell">Sell</button>
+      <button type="button" class="market-tab" id="tab-mine" data-tab="mine">My Listings</button>
+    </div>
+
+    <section class="sale-panel" id="panel-browse">
+      <h2 class="section-title">Browse Listings</h2>
+      <p class="section-sub">Auctions and Buy It Now from other keepers.</p>
+      <div class="listings" id="browse-list" role="list"></div>
+      <p class="section-sub" id="browse-empty" hidden>No active listings right now.</p>
+    </section>
+
+    <section class="sale-panel hidden" id="panel-sell">
+      <h2 class="section-title">List a Fish</h2>
+      <p class="section-sub">Choose a hatched fish. It leaves your tanks until sold, cancelled, or returned.</p>
+      <div class="owned-list" id="sell-fish-list" role="list"></div>
+      <p class="section-sub" id="sell-fish-empty" hidden>No hatched fish available to list.</p>
+
+      <form class="sell-form" id="sell-form">
+        <div class="sell-mode-tabs" role="tablist">
+          <button type="button" class="market-tab active" id="mode-auction" data-mode="auction">Auction</button>
+          <button type="button" class="market-tab" id="mode-bin" data-mode="bin">Buy It Now</button>
+        </div>
+        <label class="auth-field" id="field-start-price">
+          <span>Starting bid ($)</span>
+          <input id="sell-start-price" type="number" min="5" step="5" value="25" />
+        </label>
+        <label class="auth-field" id="field-duration">
+          <span>Auction length</span>
+          <select id="sell-duration">
+            <option value="12">12 hours</option>
+            <option value="24" selected>24 hours</option>
+            <option value="48">48 hours</option>
+            <option value="72">72 hours</option>
+          </select>
+        </label>
+        <label class="auth-field hidden" id="field-buy-price">
+          <span>Buy It Now price ($)</span>
+          <input id="sell-buy-price" type="number" min="5" step="5" value="50" />
+        </label>
+        <p class="owned-meta" id="sell-selected">No fish selected.</p>
+        <button type="submit" class="action" id="btn-list" disabled>List Fish</button>
+      </form>
+    </section>
+
+    <section class="sale-panel hidden" id="panel-mine">
+      <h2 class="section-title">My Listings</h2>
+      <p class="section-sub">Manage your sales and respond to offers.</p>
+      <div class="listings" id="mine-list" role="list"></div>
+      <p class="section-sub" id="mine-empty" hidden>You have no listings yet.</p>
+    </section>
+  </div>
+
+  <script src="site-config.js?v=19"></script>
+  <script src="clock.js?v=19"></script>
+  <script src="aging.js?v=19"></script>
+  <script src="care.js?v=19"></script>
+  <script src="aquariums.js?v=19"></script>
+  <script src="breeds.js?v=19"></script>
+  <script src="marketplace.js?v=19"></script>
+  <script src="breeding.js?v=19"></script>
+  <script src="fish-sketch.js?v=19"></script>
+  <script src="session.js?v=19"></script>
+  <script src="market.js?v=19"></script>
+  <script src="salehouse-page.js?v=19"></script>
+</body>
+</html>
