@@ -26,6 +26,7 @@
     breedPair: document.getElementById("breed-pair"),
     btnBreed: document.getElementById("btn-breed"),
     breedStatus: document.getElementById("breed-status"),
+    bloodwormPanel: document.getElementById("bloodworm-panel"),
     breederSummary: document.getElementById("breeder-summary"),
     spawnList: document.getElementById("spawn-list"),
     spawnEmpty: document.getElementById("spawn-empty"),
@@ -39,6 +40,7 @@
   let saveTimer = null;
   let selectedMaleId = null;
   let selectedFemaleId = null;
+  let selectedBoostId = null;
 
   const api = Session.apiFactory(() => token);
 
@@ -150,15 +152,17 @@
   function pickCard(fish, role) {
     const now = Aging.nowMs();
     const onCooldown = Breeding.isOnBreedCooldown(fish, now);
-    const selected =
-      role === "male" ? fish.id === selectedMaleId : fish.id === selectedFemaleId;
+    const selectedPair =
+      !onCooldown &&
+      (role === "male" ? fish.id === selectedMaleId : fish.id === selectedFemaleId);
+    const selectedBoost = onCooldown && fish.id === selectedBoostId;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `owned-item breed-pick${selected ? " selected" : ""}${onCooldown ? " on-cooldown" : ""}`;
+    btn.className = `owned-item breed-pick${selectedPair || selectedBoost ? " selected" : ""}${onCooldown ? " on-cooldown" : ""}`;
     btn.setAttribute("role", "listitem");
-    btn.disabled = onCooldown;
+    const usedBite = Boolean(fish.bloodwormBreedBoostUsed);
     const cooldownNote = onCooldown
-      ? `<p class="owned-meta cooldown-meta">${Breeding.breedCooldownLabel(fish, now)}</p>`
+      ? `<p class="owned-meta cooldown-meta">${Breeding.breedCooldownLabel(fish, now)}${usedBite ? " · bite used" : ""}</p>`
       : "";
     btn.innerHTML = `
       ${window.GKS_FishSketch.portraitHtml(fish)}
@@ -170,12 +174,72 @@
       ${cooldownNote}
     `;
     btn.addEventListener("click", () => {
-      if (Breeding.isOnBreedCooldown(fish, Aging.nowMs())) return;
-      if (role === "male") selectedMaleId = fish.id;
-      else selectedFemaleId = fish.id;
+      const at = Aging.nowMs();
+      if (Breeding.isOnBreedCooldown(fish, at)) {
+        selectedBoostId = fish.id;
+        if (role === "male") selectedMaleId = null;
+        else selectedFemaleId = null;
+      } else {
+        selectedBoostId = null;
+        if (role === "male") selectedMaleId = fish.id;
+        else selectedFemaleId = fish.id;
+      }
       renderPage();
     });
     return btn;
+  }
+
+  function renderBloodwormPanel() {
+    const Care = window.GKS_Care;
+    const now = Aging.nowMs();
+    const bites = Care.totalBloodwormUses(state.inventory);
+    const fish =
+      (selectedBoostId && state.owned.find((f) => f.id === selectedBoostId)) || null;
+    const onCooldown = fish && Breeding.isOnBreedCooldown(fish, now);
+    const alreadyUsed = Boolean(fish && fish.bloodwormBreedBoostUsed);
+    const canFeed = onCooldown && !alreadyUsed && bites > 0;
+
+    let detail = "Select a resting fish (on cooldown), then feed Bloodworm Bites.";
+    if (fish && !onCooldown) {
+      detail = "That fish is ready to breed — bites are only for resting parents.";
+      selectedBoostId = null;
+    } else if (fish && alreadyUsed) {
+      detail = `${fish.colorway} ${fish.breedName} already had a bite this rest.`;
+    } else if (fish && onCooldown && bites <= 0) {
+      detail = "No bites left. Buy a 3-pack in Marketplace → Equipment ($35).";
+    } else if (fish && onCooldown) {
+      const mins = Math.round(
+        (Breeding.BREED_COOLDOWN_MS * Breeding.BLOODWORM_COOLDOWN_CUT) / 60000,
+      );
+      detail = `${fish.colorway} ${fish.breedName} · cuts ~${mins} min off this rest (2.5%).`;
+    }
+
+    els.bloodwormPanel.innerHTML = `
+      <h3 class="manage-heading">Bloodworm Bites</h3>
+      <p class="section-sub">${bites} bite${bites === 1 ? "" : "s"} in inventory</p>
+      <p class="section-sub">${detail}</p>
+      <button type="button" class="action" id="btn-bloodworm" ${canFeed ? "" : "disabled"}>
+        Feed Bloodworm Bites (−1)
+      </button>
+    `;
+    const btn = document.getElementById("btn-bloodworm");
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const result = Breeding.applyBloodwormBites(state, selectedBoostId, Aging.nowMs());
+        if (!result.ok) {
+          showNote(result.error || "Could not feed Bloodworm Bites.");
+          renderPage();
+          return;
+        }
+        state = result.state;
+        scheduleSave();
+        const mins = Math.round(result.cutMs / 60000);
+        showNote(
+          `Fed Bloodworm Bites to ${result.fish.colorway} ${result.fish.breedName}. Cooldown shortened by ~${mins} min.`,
+        );
+        renderPage();
+      });
+    }
   }
 
   function renderPair() {
@@ -270,8 +334,18 @@
     if (selectedFemaleId && !females.some((f) => f.id === selectedFemaleId)) {
       selectedFemaleId = null;
     }
+    if (
+      selectedBoostId &&
+      !state.owned.some(
+        (f) =>
+          f.id === selectedBoostId && Breeding.isOnBreedCooldown(f, Aging.nowMs()),
+      )
+    ) {
+      selectedBoostId = null;
+    }
 
     renderPair();
+    renderBloodwormPanel();
     renderBreeders();
     renderSpawns();
   }
@@ -298,6 +372,7 @@
     showNote("");
     selectedMaleId = null;
     selectedFemaleId = null;
+    selectedBoostId = null;
     showGame();
     renderPage();
     if (timerId) clearInterval(timerId);

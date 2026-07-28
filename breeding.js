@@ -1,6 +1,8 @@
 (() => {
   const HATCH_MS = 12 * 60 * 60 * 1000;
   const BREED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+  /** Bloodworm Bites cut this fraction off the full cooldown (not stackable per rest). */
+  const BLOODWORM_COOLDOWN_CUT = 0.025;
   const SPAWN_MIN = 4;
   const SPAWN_MAX = 10;
   const BABY_SIZE_INCHES = 0.5;
@@ -235,6 +237,49 @@
     return { ok: true };
   }
 
+  function applyBloodwormBites(state, fishId, at = nowMs()) {
+    const fish = (state.owned || []).find((f) => f.id === fishId);
+    if (!fish) return { ok: false, error: "Fish not found." };
+    if (!isOnBreedCooldown(fish, at)) {
+      return {
+        ok: false,
+        error: "Bloodworm Bites only work on fish resting after breeding.",
+      };
+    }
+    if (fish.bloodwormBreedBoostUsed) {
+      return {
+        ok: false,
+        error: "Already used Bloodworm Bites on this fish during this rest.",
+      };
+    }
+
+    const Care = window.GKS_Care;
+    if (!Care) return { ok: false, error: "Inventory unavailable." };
+    const used = Care.consumeBloodwormUse(state.inventory);
+    if (!used.ok) {
+      return { ok: false, error: used.error || "No Bloodworm Bites left." };
+    }
+
+    const cutMs = BREED_COOLDOWN_MS * BLOODWORM_COOLDOWN_CUT;
+    const nextFish = {
+      ...fish,
+      lastBredAt: Number(fish.lastBredAt) - cutMs,
+      bloodwormBreedBoostUsed: true,
+    };
+
+    return {
+      ok: true,
+      cutMs,
+      fish: nextFish,
+      inventory: used.inventory,
+      state: {
+        ...state,
+        inventory: used.inventory,
+        owned: state.owned.map((f) => (f.id === fishId ? nextFish : f)),
+      },
+    };
+  }
+
   function findBreederWithSpace(state, slotsNeeded) {
     const Aq = window.GKS_Aquariums;
     return (
@@ -333,6 +378,7 @@
   window.GKS_Breeding = {
     HATCH_MS,
     BREED_COOLDOWN_MS,
+    BLOODWORM_COOLDOWN_CUT,
     SPAWN_MIN,
     SPAWN_MAX,
     BABY_SIZE_INCHES,
@@ -350,6 +396,7 @@
     createEgg,
     hatchEgg,
     canBreedPair,
+    applyBloodwormBites,
     findBreederWithSpace,
     ownedBreeders,
     hatchReadyEggs,

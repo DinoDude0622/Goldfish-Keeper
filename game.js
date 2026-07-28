@@ -216,11 +216,13 @@
       renderShop();
     } else if (equipment) {
       els.marketSub.textContent =
-        "Display tanks · Breeder tanks (20g/40g) · Fish food ($20 / $45)";
+        "Display tanks · Breeders · Fish food · Bloodworm Bites ($35 / 3)";
       renderEquipment();
     } else {
-      const grams = window.GKS_Care.totalFeedGrams(state.inventory);
-      els.marketSub.textContent = `Your supplies · ${grams}g fish food remaining`;
+      const Care = window.GKS_Care;
+      const grams = Care.totalFeedGrams(state.inventory);
+      const bites = Care.totalBloodwormUses(state.inventory);
+      els.marketSub.textContent = `Your supplies · ${grams}g food · ${bites} bloodworm bite${bites === 1 ? "" : "s"}`;
       renderItemInventory();
     }
   }
@@ -290,6 +292,29 @@
       return article;
     }
 
+    if (item.kind === "bloodworm") {
+      article.innerHTML = `
+        <div class="equip-visual equip-bloodworm">
+          <span class="equip-gallons">${item.uses}×</span>
+          <span class="equip-capacity">Breeding bites</span>
+        </div>
+        <div class="listing-top">
+          <h3 class="listing-name">${item.name}</h3>
+          <p class="listing-stars">Stored in Inventory</p>
+        </div>
+        <p class="owned-meta">${item.description}</p>
+        <div class="listing-foot">
+          <span class="listing-price">$${price}</span>
+          <button type="button" class="action buy-bloodworm-btn" data-product="${item.id}" data-price="${price}" ${canAfford ? "" : "disabled"}>Buy</button>
+        </div>
+      `;
+      article.querySelector(".buy-bloodworm-btn").addEventListener("click", (event) => {
+        const btn = event.currentTarget;
+        buyBloodworm(btn.dataset.product, Number(btn.dataset.price));
+      });
+      return article;
+    }
+
     article.innerHTML = `
       <div class="equip-visual${item.tankKind === "breeder" ? " equip-breeder" : ""}" data-gallons="${item.sizeGallons}">
         <span class="equip-gallons">${item.sizeGallons}g</span>
@@ -338,6 +363,28 @@
     return article;
   }
 
+  function bloodwormPackCard(pack) {
+    const Care = window.GKS_Care;
+    const product = Care.bloodwormProduct(pack.productId);
+    const article = document.createElement("article");
+    article.className = "listing equipment-card bag-card";
+    article.setAttribute("role", "listitem");
+    const left = Number(pack.remainingUses);
+    const cap = Math.max(1, Number(pack.capacityUses) || left);
+    article.innerHTML = `
+      <div class="equip-visual equip-bloodworm">
+        <span class="equip-gallons">${left}×</span>
+        <span class="equip-capacity">of ${cap} bites</span>
+      </div>
+      <div class="listing-top">
+        <h3 class="listing-name">${product ? product.name : "Bloodworm Bites"}</h3>
+        <p class="listing-stars">${left} bite${left === 1 ? "" : "s"} left</p>
+      </div>
+      <p class="owned-meta">Use on the Breeding page for resting parents (−2.5% cooldown).</p>
+    `;
+    return article;
+  }
+
   function renderShop() {
     ensureFreshShop();
     els.listings.innerHTML = "";
@@ -362,13 +409,17 @@
     state.inventory = Care.normalizeInventory(state.inventory);
     els.inventoryListings.innerHTML = "";
     const bags = state.inventory.feedBags;
-    if (!bags.length) {
+    const packs = state.inventory.bloodwormPacks || [];
+    if (!bags.length && !packs.length) {
       els.inventoryEmptyNote.hidden = false;
       return;
     }
     els.inventoryEmptyNote.hidden = true;
     bags.forEach((bag) => {
       els.inventoryListings.appendChild(bagCard(bag));
+    });
+    packs.forEach((pack) => {
+      els.inventoryListings.appendChild(bloodwormPackCard(pack));
     });
   }
 
@@ -531,12 +582,37 @@
     state.money -= price;
     state.inventory = Care.normalizeInventory({
       feedBags: [...(state.inventory.feedBags || []), bag],
+      bloodwormPacks: state.inventory.bloodwormPacks || [],
     });
     scheduleSave();
     renderWallet();
     renderEquipment();
     els.deathNote.hidden = false;
     els.deathNote.textContent = `Bought ${product.name}. Check the Inventory tab (${Care.totalFeedGrams(state.inventory)}g total).`;
+  }
+
+  function buyBloodworm(productId, listedPrice) {
+    const Care = window.GKS_Care;
+    const product = Care.bloodwormProduct(productId);
+    const price = Number(listedPrice) || (product && product.price) || 0;
+    if (!product || !price || state.money < price) {
+      els.deathNote.hidden = false;
+      els.deathNote.textContent = "Not enough money for Bloodworm Bites.";
+      renderEquipment();
+      return;
+    }
+    const pack = Care.createBloodwormPack(productId, Care.nowMs());
+    if (!pack) return;
+    state.money -= price;
+    state.inventory = Care.normalizeInventory({
+      feedBags: state.inventory.feedBags || [],
+      bloodwormPacks: [...(state.inventory.bloodwormPacks || []), pack],
+    });
+    scheduleSave();
+    renderWallet();
+    renderEquipment();
+    els.deathNote.hidden = false;
+    els.deathNote.textContent = `Bought ${product.name}. Use them on the Breeding page (${Care.totalBloodwormUses(state.inventory)} bites ready).`;
   }
 
   function tickTimer() {
@@ -546,8 +622,10 @@
     }
     processAging({ render: true });
     if (marketTab === "inventory") {
-      const grams = window.GKS_Care.totalFeedGrams(state.inventory);
-      els.marketSub.textContent = `Your supplies · ${grams}g fish food remaining`;
+      const Care = window.GKS_Care;
+      const grams = Care.totalFeedGrams(state.inventory);
+      const bites = Care.totalBloodwormUses(state.inventory);
+      els.marketSub.textContent = `Your supplies · ${grams}g food · ${bites} bloodworm bite${bites === 1 ? "" : "s"}`;
     }
     const remaining = (state.shop.resetAt || now) - now;
     els.shopTimer.textContent = formatTimer(remaining);

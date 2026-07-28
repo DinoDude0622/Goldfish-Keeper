@@ -114,8 +114,19 @@
     return Care.FEED_PRODUCTS.map((product) => ({ ...product }));
   }
 
+  function bloodwormListings() {
+    const Care = window.GKS_Care;
+    if (!Care) return [];
+    return Care.BLOODWORM_PRODUCTS.map((product) => ({ ...product }));
+  }
+
   function equipmentListings() {
-    return [...aquariumListings(), ...breederListings(), ...feedListings()];
+    return [
+      ...aquariumListings(),
+      ...breederListings(),
+      ...feedListings(),
+      ...bloodwormListings(),
+    ];
   }
 
   function createAquarium({

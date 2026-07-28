@@ -37,6 +37,18 @@
     },
   ];
 
+  const BLOODWORM_PRODUCTS = [
+    {
+      id: "bloodworm_3",
+      kind: "bloodworm",
+      name: "Bloodworm Bites — 3 Pack",
+      uses: 3,
+      price: 35,
+      description:
+        "3 bites · feed one to a resting breeder to cut 2.5% off their 24h cooldown · one bite per fish per rest",
+    },
+  ];
+
   function nowMs() {
     return window.GKS_ServerClock ? window.GKS_ServerClock.now() : Date.now();
   }
@@ -144,6 +156,33 @@
     return FEED_PRODUCTS.find((p) => p.id === productId) || null;
   }
 
+  function bloodwormProduct(productId) {
+    return BLOODWORM_PRODUCTS.find((p) => p.id === productId) || null;
+  }
+
+  function normalizeBloodwormPacks(inventory) {
+    return Array.isArray(inventory && inventory.bloodwormPacks)
+      ? inventory.bloodwormPacks
+          .map((pack) => ({
+            id: pack.id || uid("bw"),
+            productId: pack.productId || "bloodworm_3",
+            remainingUses: Math.max(0, Math.floor(Number(pack.remainingUses) || 0)),
+            capacityUses:
+              Math.max(
+                0,
+                Math.floor(
+                  Number(pack.capacityUses) ||
+                    Number(pack.remainingUses) ||
+                    bloodwormProduct(pack.productId)?.uses ||
+                    3,
+                ),
+              ),
+            boughtAt: Number(pack.boughtAt) || nowMs(),
+          }))
+          .filter((pack) => pack.remainingUses > 0)
+      : [];
+  }
+
   function normalizeInventory(inventory) {
     const bags = Array.isArray(inventory && inventory.feedBags)
       ? inventory.feedBags
@@ -156,12 +195,22 @@
           }))
           .filter((bag) => bag.remainingGrams > 0)
       : [];
-    return { feedBags: bags };
+    return {
+      feedBags: bags,
+      bloodwormPacks: normalizeBloodwormPacks(inventory),
+    };
   }
 
   function totalFeedGrams(inventory) {
     return normalizeInventory(inventory).feedBags.reduce(
       (sum, bag) => sum + Number(bag.remainingGrams),
+      0,
+    );
+  }
+
+  function totalBloodwormUses(inventory) {
+    return normalizeInventory(inventory).bloodwormPacks.reduce(
+      (sum, pack) => sum + Number(pack.remainingUses),
       0,
     );
   }
@@ -174,6 +223,18 @@
       productId: product.id,
       capacityGrams: product.grams,
       remainingGrams: product.grams,
+      boughtAt: at,
+    };
+  }
+
+  function createBloodwormPack(productId, at = nowMs()) {
+    const product = bloodwormProduct(productId);
+    if (!product) return null;
+    return {
+      id: uid("bw"),
+      productId: product.id,
+      remainingUses: product.uses,
+      capacityUses: product.uses,
       boughtAt: at,
     };
   }
@@ -199,7 +260,39 @@
       if (remaining > 0) bags.push({ ...bag, remainingGrams: remaining });
     });
 
-    return { ok: true, inventory: { feedBags: bags }, consumed: need };
+    return {
+      ok: true,
+      inventory: { feedBags: bags, bloodwormPacks: inv.bloodwormPacks },
+      consumed: need,
+    };
+  }
+
+  function consumeBloodwormUse(inventory) {
+    const inv = normalizeInventory(inventory);
+    if (totalBloodwormUses(inv) < 1) {
+      return {
+        ok: false,
+        inventory: inv,
+        consumed: 0,
+        error: "No Bloodworm Bites left. Buy a pack in Marketplace → Equipment.",
+      };
+    }
+    let took = false;
+    const packs = [];
+    inv.bloodwormPacks.forEach((pack) => {
+      if (took || Number(pack.remainingUses) <= 0) {
+        if (Number(pack.remainingUses) > 0) packs.push(pack);
+        return;
+      }
+      const remaining = Number(pack.remainingUses) - 1;
+      took = true;
+      if (remaining > 0) packs.push({ ...pack, remainingUses: remaining });
+    });
+    return {
+      ok: true,
+      inventory: { feedBags: inv.feedBags, bloodwormPacks: packs },
+      consumed: 1,
+    };
   }
 
   /** Snapshot food at a point in time (holding freezes depletion). */
@@ -590,6 +683,7 @@
     FOOD_FULL_G,
     MAX_SIZE_BY_STARS,
     FEED_PRODUCTS,
+    BLOODWORM_PRODUCTS,
     nowMs,
     rollMaxSize,
     parentSizeBias,
@@ -608,10 +702,14 @@
     applyCareToOwned,
     normalizeInventory,
     totalFeedGrams,
+    totalBloodwormUses,
     createFeedBag,
+    createBloodwormPack,
     consumeFeedGrams,
+    consumeBloodwormUse,
     mealCostGrams,
     feedProduct,
+    bloodwormProduct,
     isInTank,
   };
 })();

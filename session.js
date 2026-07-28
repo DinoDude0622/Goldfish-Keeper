@@ -16,10 +16,13 @@
 
   function defaultInventory(now = aquariums().nowMs()) {
     const Care = window.GKS_Care;
-    if (!Care) return { feedBags: [] };
+    if (!Care) return { feedBags: [], bloodwormPacks: [] };
     // Starter bag so new keepers can feed before shopping
     const starter = Care.createFeedBag("feed_200", now);
-    return Care.normalizeInventory({ feedBags: starter ? [starter] : [] });
+    return Care.normalizeInventory({
+      feedBags: starter ? [starter] : [],
+      bloodwormPacks: [],
+    });
   }
 
   function defaultState() {
@@ -70,7 +73,7 @@
     } else {
       inventory = Care
         ? Care.normalizeInventory(save.inventory)
-        : { feedBags: [] };
+        : { feedBags: [], bloodwormPacks: [] };
     }
 
     return {
@@ -211,7 +214,7 @@
     }
 
     if (!working.inventory) {
-      working = { ...working, inventory: { feedBags: [] } };
+      working = { ...working, inventory: { feedBags: [], bloodwormPacks: [] } };
     }
 
     return {
@@ -370,7 +373,7 @@
 
     const ownedNext = state.owned.map((fish) => {
       if (fish.id === father.id || fish.id === mother.id) {
-        return { ...fish, lastBredAt: at };
+        return { ...fish, lastBredAt: at, bloodwormBreedBoostUsed: false };
       }
       return fish;
     });

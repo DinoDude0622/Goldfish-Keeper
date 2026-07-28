@@ -257,7 +257,7 @@ function defaultSave(now = Date.now()) {
         waterUpdatedAt: now,
       },
     ],
-    inventory: { feedBags: [] },
+    inventory: { feedBags: [], bloodwormPacks: [] },
     shop: null,
   };
 }
@@ -269,7 +269,10 @@ function ensureUserSave(user) {
   if (!Array.isArray(user.save.owned)) user.save.owned = [];
   if (!Array.isArray(user.save.aquariums)) user.save.aquariums = [];
   if (!user.save.inventory || typeof user.save.inventory !== "object") {
-    user.save.inventory = { feedBags: [] };
+    user.save.inventory = { feedBags: [], bloodwormPacks: [] };
+  }
+  if (!Array.isArray(user.save.inventory.bloodwormPacks)) {
+    user.save.inventory.bloodwormPacks = [];
   }
   if (!Number.isFinite(Number(user.save.money))) user.save.money = 0;
   return user.save;
@@ -286,8 +289,11 @@ function normalizeSavePayload(body) {
             feedBags: Array.isArray(body.inventory.feedBags)
               ? body.inventory.feedBags
               : [],
+            bloodwormPacks: Array.isArray(body.inventory.bloodwormPacks)
+              ? body.inventory.bloodwormPacks
+              : [],
           }
-        : { feedBags: [] },
+        : { feedBags: [], bloodwormPacks: [] },
     shop:
       body.shop && typeof body.shop === "object"
         ? {
